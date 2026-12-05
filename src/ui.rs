@@ -3238,8 +3238,11 @@ fn schedule_interactive_queue_scroll_retry(
     if scroll_retry.value() >= 16 {
         return;
     }
-    scope.post_ui(move || {
-        bump_interactive_queue_scroll_retry(scroll_retry);
+    let active_scope = scope.clone();
+    scope.launch(async move {
+        if active_scope.is_active() {
+            bump_interactive_queue_scroll_retry(scroll_retry);
+        }
     });
 }
 
