@@ -453,7 +453,7 @@ fn App() {
     .field;
 
     cranpose_core::LaunchedEffect(queue_reset_done.value(), {
-        move |_scope| {
+        move |_scope| async move {
             if queue_reset_done.value() {
                 return;
             }
@@ -477,7 +477,7 @@ fn App() {
 
     cranpose_core::LaunchedEffect(current_draft.clone(), {
         let draft = current_draft.clone();
-        move |_scope| {
+        move |_scope| async move {
             if let Err(error) = persist_autosave(&draft) {
                 status.set(format!("Autosave failed: {error}"));
             }
@@ -486,7 +486,7 @@ fn App() {
 
     cranpose_core::LaunchedEffect(queued_action.clone(), {
         let fields = fields.clone();
-        move |scope| {
+        move |scope| async move {
             let Some(action) = queued_action.clone() else {
                 return;
             };
@@ -1559,19 +1559,17 @@ fn AnimationPump() {
     let tick = rememberMutableStateOf(|| 0u64);
     // Read the tick so this scope subscribes and recomposes when it changes.
     let _ = tick.value();
-    cranpose_core::LaunchedEffectAsync((), move |scope| {
-        Box::pin(async move {
-            let clock = scope.runtime().frame_clock();
-            let mut n = 0u64;
-            loop {
-                if !scope.is_active() {
-                    break;
-                }
-                clock.next_frame().await;
-                n = n.wrapping_add(1);
-                tick.set(n);
+    cranpose_core::LaunchedEffect((), move |scope| async move {
+        let clock = scope.runtime().frame_clock();
+        let mut n = 0u64;
+        loop {
+            if !scope.is_active() {
+                break;
             }
-        })
+            clock.next_frame().await;
+            n = n.wrapping_add(1);
+            tick.set(n);
+        }
     });
 }
 
@@ -1844,7 +1842,7 @@ fn InteractiveQueuePanel(
                                 cranpose_core::LaunchedEffect(scroll_effect_key, {
                                     let scroll_state = scroll_state;
                                     let selected_key = selected_key_for_effect.clone();
-                                    move |scope| {
+                                    move |scope| async move {
                                         let Some(selected_key) = selected_key.clone() else {
                                             last_auto_scroll_key.set(None);
                                             scroll_retry.set(0);
@@ -3240,8 +3238,11 @@ fn schedule_interactive_queue_scroll_retry(
     if scroll_retry.value() >= 16 {
         return;
     }
-    scope.post_ui(move || {
-        bump_interactive_queue_scroll_retry(scroll_retry);
+    let active_scope = scope.clone();
+    scope.launch(async move {
+        if active_scope.is_active() {
+            bump_interactive_queue_scroll_retry(scroll_retry);
+        }
     });
 }
 
@@ -5641,7 +5642,7 @@ fn track_field_interaction(
     cranpose_core::LaunchedEffect(current_text.clone(), {
         let current_text = current_text.clone();
         let component_key = format!("field.{field_id}");
-        move |_scope| {
+        move |_scope| async move {
             if last_text.value() == current_text {
                 return;
             }
@@ -5662,7 +5663,7 @@ fn field_is_numeric(field_id: &str) -> bool {
 fn enforce_numeric_input(state: TextFieldState, current_text: String) {
     cranpose_core::LaunchedEffect(current_text.clone(), {
         let current_text = current_text.clone();
-        move |_scope| {
+        move |_scope| async move {
             let filtered: String = current_text.chars().filter(char::is_ascii_digit).collect();
             if filtered != current_text {
                 state.set_text(filtered);
