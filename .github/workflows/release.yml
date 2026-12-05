@@ -25,7 +25,7 @@ jobs:
             runner: ubuntu-latest
             bin_name: leetcodedaily
           - label: macos-aarch64
-            runner: macos-14
+            runner: macos-15
             bin_name: leetcodedaily
 
     steps:
